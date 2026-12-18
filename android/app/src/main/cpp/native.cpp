@@ -8,6 +8,7 @@ struct Duplex : oboe::FullDuplexStream, oboe::AudioStreamErrorCallback {
   std::unique_ptr<vlv::Processor> proc;
   std::shared_ptr<oboe::AudioStream> in, out;
   std::atomic<bool> failed{false};
+  bool started = false;
   oboe::DataCallbackResult onBothStreamsReady(const void* i, int ni, void* o, int no) override {
     proc->process(static_cast<const float*>(i), ni, static_cast<float*>(o), no, out->getChannelCount());
     return oboe::DataCallbackResult::Continue;
@@ -18,11 +19,10 @@ static std::shared_ptr<Duplex> g;
 
 static void stopAll() {
   if (!g) return;
-  g->stop();
+  if (g->started) g->stop();
   if (g->out) { g->out->close(); g->out.reset(); }
   if (g->in) { g->in->close(); g->in.reset(); }
-  std::shared_ptr<oboe::AudioStream> none;
-  g->setSharedInputStream(none); g->setSharedOutputStream(none);
+  g->setInputStream(nullptr); g->setOutputStream(nullptr);
   g.reset();
 }
 
@@ -54,8 +54,9 @@ static std::string startAll(int inId, int outId, bool low) {
   }
   d->out->setBufferSizeInFrames(d->out->getFramesPerBurst() * (low ? 2 : 8));
   d->proc = std::make_unique<vlv::Processor>(d->out->getSampleRate());
-  d->setSharedInputStream(d->in); d->setSharedOutputStream(d->out);
+  d->setInputStream(d->in.get()); d->setOutputStream(d->out.get()); // works in all Oboe versions
   d->setNumInputBurstsCushion(low ? 0 : 1);
+  d->started = true;
   if (d->start() != oboe::Result::OK) { stopAll(); return "Audio could not start."; }
   return "";
 }
