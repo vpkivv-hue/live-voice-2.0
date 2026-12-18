@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(livevoice CXX)
+set(CMAKE_CXX_STANDARD 17)
+find_package(oboe REQUIRED CONFIG)
+add_library(livevoice SHARED native.cpp)
+target_include_directories(livevoice PRIVATE ../../../../../shared)
+target_link_libraries(livevoice oboe::oboe log)
